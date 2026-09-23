@@ -198,14 +198,23 @@ class LooperTests(unittest.TestCase):
             loop_yaml = loop_yaml.replace("        criteria:", "    criteria:")
             fail_check = work / "fail_check.py"
             fail_check.write_text("import sys\nsys.exit(9)\n", encoding="utf-8")
+            python = Path(sys.executable).as_posix()
             lines = []
             for line in loop_yaml.splitlines():
                 if "check_contains.py" in line:
-                    lines.append(f'      check: ["{sys.executable}", "{fail_check.as_posix()}"]')
+                    lines.append(f'      check: ["{python}", "{fail_check.as_posix()}"]')
                 else:
                     lines.append(line)
             loop_yaml = "\n".join(lines) + "\n"
             (work / "loop.yaml").write_text(loop_yaml, encoding="utf-8")
+
+            import yaml
+
+            parsed = yaml.safe_load(loop_yaml)
+            has_owner = next(
+                v for v in parsed["goal"]["verification"] if v["id"] == "has-owner"
+            )
+            self.assertEqual(has_owner["check"], [python, fail_check.as_posix()])
 
             compiled = run_cmd(
                 [sys.executable, str(LOOPER), "compile", "loop.yaml", "--out", "loop.resolved.json"],
